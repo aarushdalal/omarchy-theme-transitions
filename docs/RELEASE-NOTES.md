@@ -1,3 +1,12 @@
+# omarchy-theme-transitions 1.8.0
+
+### Highlights
+
+- **Native Rust Gallery & Theme Engine (`omarchy-gallery` & `omarchy-theme`)**: Ships scrubbed Rust sources (`rust/`) and prebuilt `omarchy-gallery-theme-linux-x86_64.tar.gz` binaries delivering **37.0x faster `omarchy-theme-set`** (`64.4 ms`), **18.3x faster `omarchy-gtk4-theme-sync`** (`17.3 ms`), **2.7x faster `omarchy-menu-images`** preparation (`50.4 ms`), and clean `SIGPIPE` handling.
+- **Zero-Hitch Wallpaper Transitions (`reference/Background.qml`)**: HiDPI `sourceSize` decode bounds + duration-scaled `transitionSafetyTimer`.
+
+---
+
 # omarchy-theme-transitions 1.5.0
 
 ### Highlights

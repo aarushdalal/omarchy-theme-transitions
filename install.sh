@@ -44,6 +44,43 @@ do_install() {
     run_cmd chmod +x "$BIN_DIR/omarchy-theme-transition"
   fi
 
+  local rust_lib_dir="$HOME/.local/lib/daemonos-rust"
+  run_cmd mkdir -p "$rust_lib_dir"
+  local built_rust=0
+  if [[ -f "$SCRIPT_DIR/rust/Cargo.toml" ]] && command -v cargo >/dev/null 2>&1; then
+    echo "Building native Rust omarchy-gallery and omarchy-theme..."
+    if (( DRY_RUN )); then
+      echo "[DRY-RUN] cargo build --release --manifest-path '$SCRIPT_DIR/rust/Cargo.toml' -p omarchy-gallery -p omarchy-theme"
+      built_rust=1
+    else
+      if cargo build --release --manifest-path "$SCRIPT_DIR/rust/Cargo.toml" -p omarchy-gallery -p omarchy-theme; then
+        install -m 0755 "$SCRIPT_DIR/rust/target/release/omarchy-gallery" "$rust_lib_dir/omarchy-gallery"
+        install -m 0755 "$SCRIPT_DIR/rust/target/release/omarchy-theme" "$rust_lib_dir/omarchy-theme"
+        built_rust=1
+      fi
+    fi
+  elif [[ "$(uname -m)" == "x86_64" ]] && command -v curl >/dev/null 2>&1; then
+    local asset_url="https://github.com/aarushdalal/omarchy-theme-transitions/releases/download/v1.8.0/omarchy-gallery-theme-linux-x86_64.tar.gz"
+    if (( DRY_RUN )); then
+      echo "[DRY-RUN] curl -fsSL '$asset_url' | tar -xz -C '$rust_lib_dir'"
+      built_rust=1
+    else
+      curl -fsSL "$asset_url" | tar -xz -C "$rust_lib_dir" 2>/dev/null &&
+        chmod +x "$rust_lib_dir/omarchy-gallery" "$rust_lib_dir/omarchy-theme" && built_rust=1 || true
+    fi
+  fi
+
+  if (( built_rust )) && (( ! DRY_RUN )); then
+    for cmd in omarchy-theme-picker omarchy-theme-switcher omarchy-theme-bg-switcher omarchy-menu-images experimental-wallpaper-picker omarchy-theme-list; do
+      printf '#!/bin/sh\nexec "%s/omarchy-gallery" "%s" "$@"\n' "$rust_lib_dir" "$cmd" > "$BIN_DIR/$cmd"
+      chmod +x "$BIN_DIR/$cmd"
+    done
+    for cmd in omarchy-theme-set omarchy-theme-set-templates omarchy-theme-color omarchy-gtk4-theme-sync; do
+      printf '#!/bin/sh\nexec "%s/omarchy-theme" "%s" "$@"\n' "$rust_lib_dir" "$cmd" > "$BIN_DIR/$cmd"
+      chmod +x "$BIN_DIR/$cmd"
+    done
+  fi
+
   echo ""
   echo "NOTE: Theme transitions modify Quickshell background compositing."
   echo "To prevent overwriting upstream Omarchy shell updates, files are packaged as a reference port."

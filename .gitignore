@@ -29,3 +29,4 @@ rclone.conf
 Thumbs.db
 .vscode/
 .idea/
+rust/target/

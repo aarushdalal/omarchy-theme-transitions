@@ -189,7 +189,7 @@ Item {
 
   Timer {
     id: transitionSafetyTimer
-    interval: 350
+    interval: Math.max(1200, ThemeTransition.getDuration(ThemeTransition.currentMode) + 600)
     repeat: false
     onTriggered: {
       if (root.transitioning) {
@@ -282,6 +282,8 @@ Item {
         anchors.fill: parent
         source: root.slotASource
         fillMode: Image.PreserveAspectCrop
+        sourceSize.width: Math.ceil((panel.width || 1920) * panel.Screen.devicePixelRatio)
+        sourceSize.height: Math.ceil((panel.height || 1080) * panel.Screen.devicePixelRatio)
         asynchronous: true
         cache: true
         smooth: true
@@ -295,6 +297,8 @@ Item {
         anchors.fill: parent
         source: root.slotBSource
         fillMode: Image.PreserveAspectCrop
+        sourceSize.width: Math.ceil((panel.width || 1920) * panel.Screen.devicePixelRatio)
+        sourceSize.height: Math.ceil((panel.height || 1080) * panel.Screen.devicePixelRatio)
         asynchronous: true
         cache: true
         smooth: true

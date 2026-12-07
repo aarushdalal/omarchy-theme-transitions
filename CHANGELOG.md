@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.8.0] - 2026-12-07
+
+- **Native Rust Gallery & Theme Switching Engine (`omarchy-gallery`, `omarchy-theme`)**:
+  - Replaced Python/Bash theme switching and gallery indexing runtime paths (`omarchy-theme-set`, `omarchy-gtk4-theme-sync`, `omarchy-theme-color`, `omarchy-theme-switcher`, `omarchy-theme-bg-switcher`, `omarchy-menu-images`, `omarchy-theme-picker`, `omarchy-theme-list`) with native Rust binaries (`rust/crates/omarchy-gallery`, `rust/crates/omarchy-theme`).
+  - Measured speedups vs. legacy Python/Bash: `omarchy-theme-set` `2385.5 ms -> 64.4 ms` (**37.0x** faster, `-95.2%` CPU), `omarchy-gtk4-theme-sync` `317.3 ms -> 17.3 ms` (**18.3x** faster, `-94.6%` CPU), `omarchy-menu-images --prepare-only` `137.9 ms -> 50.4 ms` (**2.7x** faster), `omarchy-theme-switcher --mode groups --prepare-only` `72.0 ms -> 36.9 ms` (**2.0x** faster).
+  - Reset `SIGPIPE` to `SIG_DFL` in both binaries so piped output (`| head`) exits cleanly instead of panicking on broken pipes.
+- **Smooth Wallpaper Transition Compositing (`reference/Background.qml`)**:
+  - Added display-aware HiDPI `sourceSize` bounds on `slotAImage` / `slotBImage` and scaled `transitionSafetyTimer` interval dynamically with `ThemeTransition.getDuration(ThemeTransition.currentMode) + 600` to eliminate decode hitches and premature transition cutoffs.
+
 ## [1.7.0] - 2026-11-19
 
 - **Virtualized 11-Delegate Ring Buffer Pool**:
