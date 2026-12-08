@@ -60,7 +60,7 @@ do_install() {
       fi
     fi
   elif [[ "$(uname -m)" == "x86_64" ]] && command -v curl >/dev/null 2>&1; then
-    local asset_url="https://github.com/aarushdalal/omarchy-theme-transitions/releases/download/v1.8.0/omarchy-gallery-theme-linux-x86_64.tar.gz"
+    local asset_url="https://github.com/aarushdalal/omarchy-theme-transitions/releases/download/v1.8.1/omarchy-gallery-theme-linux-x86_64.tar.gz"
     if (( DRY_RUN )); then
       echo "[DRY-RUN] curl -fsSL '$asset_url' | tar -xz -C '$rust_lib_dir'"
       built_rust=1

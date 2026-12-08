@@ -1,3 +1,11 @@
+# omarchy-theme-transitions 1.8.1
+
+### Highlights
+
+- **Minimum-Data Cold-Start Acceleration (`omarchy-gallery` + `ImagePicker.qml`)**: Eliminates group-switch cache invalidations and 2,548-dir scans (`groups` full cold miss **3.0x** faster at `118.32 ms`, `switcher` warm hit **50.8x** faster at `43.93 ms`) and stages QML card FBO/image activation to the center 3 cards on frame 0 (`mipmap` disabled, `hasActiveFilter` zero-alloc fast-path).
+
+---
+
 # omarchy-theme-transitions 1.8.0
 
 ### Highlights

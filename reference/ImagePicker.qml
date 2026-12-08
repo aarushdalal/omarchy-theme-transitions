@@ -31,7 +31,7 @@ Item {
 
   property var themeSummary: ({})
   readonly property int totalWallpaperCount: showLabels && Number(themeSummary.total_wallpapers) > 0 ? Number(themeSummary.total_wallpapers) : imageArray.length
-  readonly property int filterMatchCount: filterPositions && typeof filterPositions.matchCount === "number" ? filterPositions.matchCount : (filterPositions ? filterPositions.filter(function(p) { return p >= 0 }).length : imageArray.length)
+  readonly property int filterMatchCount: hasActiveFilter && filterPositions && typeof filterPositions.matchCount === "number" ? filterPositions.matchCount : root.imageArray.length
   readonly property string countLabel: totalWallpaperCount + (totalWallpaperCount === 1 ? " wallpaper" : " wallpapers")
   readonly property string countScope: filterText ? filterMatchCount + " matches" : themeSummary.mode === "groups" ? themeSummary.group_count + " groups" : themeSummary.mode === "themes" ? (themeSummary.group_wallpapers || imageArray.length) + " in this group" : "All themes"
   FileView {
@@ -174,8 +174,9 @@ Item {
   readonly property string currentAnimationStyle: Motion.activePreset
   readonly property int animDuration: Motion.reducedMotion ? 1 : Math.min(220, Motion.entryDuration)
   readonly property int moveDuration: Motion.reducedMotion ? 1 : Math.min(220, Math.round(Motion.liquidMoveDuration * 0.75))
-  readonly property var filterPositions: ImagePickerModel.positions(root.imageArray, root.filterText, root.showOnlyFavorites ? root.favorites : null)
-  readonly property int totalMatchesCount: root.filterText || root.showOnlyFavorites ? root.filterMatchCount : root.imageArray.length
+  readonly property bool hasActiveFilter: root.filterText !== "" || root.showOnlyFavorites
+  readonly property var filterPositions: hasActiveFilter ? ImagePickerModel.positions(root.imageArray, root.filterText, root.showOnlyFavorites ? root.favorites : null) : null
+  readonly property int totalMatchesCount: hasActiveFilter ? root.filterMatchCount : root.imageArray.length
   readonly property var animEasingType: Motion.easeExpressive
   readonly property real animOvershoot: Motion.springOvershoot
   readonly property string animStyleDisplay: Motion.presetHumanName(Motion.activePreset)
@@ -183,10 +184,29 @@ Item {
   // Smooth Reveal & Drop-Down Progress
   property bool isPresented: root.opened
   property real entryProgress: 0.0
+  property bool outerCardsReady: false
+  property bool heroThumbReady: false
+
+  Timer {
+    id: outerCardsTimer
+    interval: 85
+    repeat: false
+    onTriggered: {
+      if (root.opened && root.imagesLoaded)
+        root.outerCardsReady = true
+    }
+  }
 
   onOpenedChanged: {
     if (!opened) {
       layoutSettled = false
+      outerCardsReady = false
+      heroThumbReady = false
+      outerCardsTimer.stop()
+    } else {
+      outerCardsReady = false
+      heroThumbReady = false
+      outerCardsTimer.restart()
     }
   }
 
@@ -283,15 +303,21 @@ Item {
   }
 
   function itemMatches(index) {
-    return index >= 0 && index < filterPositions.length && filterPositions[index] >= 0
+    if (!hasActiveFilter)
+      return index >= 0 && index < imageArray.length
+    return filterPositions ? (index >= 0 && index < filterPositions.length && filterPositions[index] >= 0) : false
   }
 
   function firstMatchingIndex() {
+    if (!hasActiveFilter)
+      return imageArray.length > 0 ? 0 : -1
     return ImagePickerModel.firstMatchingIndex(imageArray, filterText, showOnlyFavorites ? favorites : null)
   }
 
   function filteredPosition(index) {
-    return index >= 0 && index < filterPositions.length ? filterPositions[index] : -1
+    if (!hasActiveFilter)
+      return (index >= 0 && index < imageArray.length) ? index : -1
+    return filterPositions && index >= 0 && index < filterPositions.length ? filterPositions[index] : -1
   }
 
   function selectedFilteredPosition() {
@@ -1169,9 +1195,18 @@ Item {
 
             readonly property bool isHero: matched && assignedIndex === root.selectedIndex
             readonly property bool inStack: matched && relativeIndex >= -3 && relativeIndex <= 3
-            readonly property bool sourceActivated: root.opened && inStack
+            readonly property bool isCoreCard: Math.abs(relativeIndex) <= 1
+            readonly property bool sourceActivated: root.opened && inStack && (isCoreCard || root.outerCardsReady || root.heroThumbReady)
             // Readiness belongs to this item: never borrow artwork from a prior selection.
             readonly property bool previewReady: thumbImage.status === Image.Ready || heroMasterImage.status === Image.Ready
+            onPreviewReadyChanged: {
+              if (isHero && previewReady)
+                root.heroThumbReady = true
+            }
+            onIsHeroChanged: {
+              if (isHero && previewReady)
+                root.heroThumbReady = true
+            }
             readonly property string previewState: {
               if (!sourceActivated) return "inactive"
               if (previewReady) return "ready"
@@ -1323,14 +1358,14 @@ Item {
               id: maskShape
               anchors.fill: parent
               visible: false
-              layer.enabled: stackCard.inStack
+              layer.enabled: stackCard.sourceActivated
               radius: Style.space(24)
             }
 
             Item {
               id: cardSurface
               anchors.fill: parent
-              layer.enabled: stackCard.inStack
+              layer.enabled: stackCard.sourceActivated
               layer.smooth: true
               layer.effect: MultiEffect {
                 maskEnabled: true
@@ -1357,7 +1392,6 @@ Item {
                 sourceSize.width: stackCard.isHero ? Math.ceil(root.heroWidth * root.previewPixelRatio) : Math.ceil(root.heroWidth * 0.45 * root.previewPixelRatio)
                 cache: true
                 smooth: true
-                mipmap: true
               }
 
               // 2. Crystal-Clear Full-Res Master Wallpaper (Direct rendering on hero card)
@@ -1372,7 +1406,6 @@ Item {
                 sourceSize.width: Math.ceil(root.heroWidth * root.previewPixelRatio)
                 cache: true
                 smooth: true
-                mipmap: true
                 opacity: (status === Image.Ready) ? 1.0 : 0.0
                 Behavior on opacity { NumberAnimation { duration: 180 } }
               }

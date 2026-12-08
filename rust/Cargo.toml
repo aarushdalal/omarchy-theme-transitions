@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/omarchy-core", "crates/omarchy-gallery", "crates/omarchy-theme"]
 
 [workspace.package]
-version = "1.8.0"
+version = "1.8.1"
 edition = "2024"
 license = "MIT"
 

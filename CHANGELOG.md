@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.8.1] - 2026-12-08
+
+- **Cold-Start Minimum-Data Optimization (`omarchy-gallery`, `reference/ImagePicker.qml`)**:
+  - Updated `omarchy-gallery` (`rust/crates/omarchy-core`, `rust/crates/omarchy-gallery`): zero-copy `rkyv` index & binary `.cache-stamp.rkyv` lookups, unified `groups` / `switcher` caches across active groups (`--mode switcher` warm hit `2230.59 ms -> 43.93 ms`, **50.8x** faster; `groups` full cold miss `357.68 ms -> 118.32 ms`, **3.0x** faster), active-group-scoped `--mode themes` misses (`91.50 ms`), and skipped redundant `preview.*` probes when `.webp` cache entries exist.
+  - Updated `reference/ImagePicker.qml`: staged core-first activation so only the center 3 cards (`relativeIndex` in `-1..1`) activate FBO masks/images on frame 0 while outer `±2, ±3` cards follow on `heroThumbReady` or `85 ms`, removed `mipmap: true` overhead, lowered horizon aura decode to `360px`, and added a zero-allocation `hasActiveFilter` fast-path.
+
 ## [1.8.0] - 2026-12-07
 
 - **Native Rust Gallery & Theme Switching Engine (`omarchy-gallery`, `omarchy-theme`)**:
