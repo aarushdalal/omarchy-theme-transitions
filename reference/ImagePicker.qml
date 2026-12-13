@@ -200,12 +200,16 @@ Item {
   onOpenedChanged: {
     if (!opened) {
       layoutSettled = false
+      heroMasterSettled = false
       outerCardsReady = false
       heroThumbReady = false
+      heroSettleTimer.stop()
       outerCardsTimer.stop()
     } else {
+      heroMasterSettled = false
       outerCardsReady = false
       heroThumbReady = false
+      heroSettleTimer.restart()
       outerCardsTimer.restart()
     }
   }
@@ -279,6 +283,12 @@ Item {
     return imageArray[selectedIndex].filePath
   }
 
+  function currentThumbnailPath() {
+    if (imageArray.length === 0 || !itemMatches(selectedIndex)) return ""
+    var item = imageArray[selectedIndex]
+    return (item && item.thumbnailPath) ? item.thumbnailPath : item.filePath
+  }
+
   function currentPreviewState() {
     if (!currentPath()) return "empty"
     for (var i = 0; i < cardRepeater.count; i++) {
@@ -322,6 +332,24 @@ Item {
 
   function selectedFilteredPosition() {
     return itemMatches(selectedIndex) ? filteredPosition(selectedIndex) : 0
+  }
+
+  property bool heroMasterSettled: false
+
+  Timer {
+    id: heroSettleTimer
+    interval: 200
+    repeat: false
+    onTriggered: {
+      if (root.opened && root.imagesLoaded)
+        root.heroMasterSettled = true
+    }
+  }
+
+  onSelectedIndexChanged: {
+    heroMasterSettled = false
+    if (opened && imagesLoaded)
+      heroSettleTimer.restart()
   }
 
   function select(index, immediate) {
@@ -494,15 +522,7 @@ Item {
 
     if (imageRows) {
       var rowsToLoad = imageRows
-      var rowsSerial = requestSerial
-      imageArray = []
-      selectedIndex = 0
-      imagesLoaded = true
-      opened = true
-      Qt.callLater(function() {
-        if (rowsSerial === root.requestSerial)
-          root.loadRows(rowsToLoad, true)
-      })
+      loadRows(rowsToLoad, true)
       return
     }
 
@@ -510,10 +530,56 @@ Item {
     selectedIndex = 0
     imagesLoaded = false
     opened = false
-    startImageScan(requestSerial, imageDirs)
+    if (imageDirs && imageDirs.indexOf("\n") === -1) {
+      var nextRowsPath = imageDirs + "/.rows.tsv"
+      rowsFileView.pendingSerial = requestSerial
+      rowsFileView.pendingDirs = imageDirs
+      if (rowsFileView.path === nextRowsPath) {
+        rowsFileView.path = ""
+      }
+      rowsFileView.path = nextRowsPath
+      rowsFileView.reload()
+      rowsFallbackTimer.restart()
+    } else {
+      rowsFallbackTimer.stop()
+      startImageScan(requestSerial, imageDirs)
+    }
   }
 
   property var imageArray: []
+
+  Timer {
+    id: rowsFallbackTimer
+    interval: 120
+    repeat: false
+    onTriggered: {
+      if (rowsFileView.pendingSerial === root.requestSerial && !root.imagesLoaded) {
+        root.startImageScan(rowsFileView.pendingSerial, rowsFileView.pendingDirs)
+      }
+    }
+  }
+
+  FileView {
+    id: rowsFileView
+    property int pendingSerial: 0
+    property string pendingDirs: ""
+    printErrors: false
+    onLoaded: {
+      rowsFallbackTimer.stop()
+      if (pendingSerial !== root.requestSerial) return
+      var content = String(text() || "")
+      if (content.trim().length > 0) {
+        root.loadRows(content, true)
+      } else {
+        root.startImageScan(pendingSerial, pendingDirs)
+      }
+    }
+    onLoadFailed: {
+      rowsFallbackTimer.stop()
+      if (pendingSerial === root.requestSerial)
+        root.startImageScan(pendingSerial, pendingDirs)
+    }
+  }
 
   function startImageScan(serial, dirs) {
     if (loadImagesProc.running) {
@@ -633,11 +699,12 @@ Item {
     // Dynamic Ambient Horizon Stage (Silky blurred atmospheric wallpaper aura)
     Image {
       anchors.fill: parent
-      visible: root.opened && root.imagesLoaded && !!root.currentPath()
-      source: root.currentPath() ? Util.fileUrl(root.currentPath()) : ""
+      visible: root.opened && root.imagesLoaded && !!root.currentThumbnailPath()
+      source: root.currentThumbnailPath() ? Util.fileUrl(root.currentThumbnailPath()) : ""
       fillMode: Image.PreserveAspectCrop
       asynchronous: true
-      sourceSize.width: 480
+      retainWhileLoading: true
+      sourceSize.width: 360
       opacity: Math.max(0.0, Math.min(0.38, 0.38 * root.entryProgress))
       smooth: true
       cache: true
@@ -1121,6 +1188,16 @@ Item {
 
         Component.onCompleted: forceActiveFocus()
 
+        // Single shared rounded-corner mask FBO reused by all cards in the stack
+        Rectangle {
+          id: sharedMaskShape
+          width: root.heroWidth
+          height: root.heroHeight
+          visible: false
+          layer.enabled: root.opened
+          radius: Style.space(24)
+        }
+
         // The Prismatic Fanned Arc Repeater (Virtualized 11-Delegate Pool)
         Repeater {
           id: cardRepeater
@@ -1354,14 +1431,6 @@ Item {
             // -------------------------------------------------------------
             // Solid Hardware-Accelerated Masked Card Body (Anti-Aliased Rounded Clipping)
             // -------------------------------------------------------------
-            Rectangle {
-              id: maskShape
-              anchors.fill: parent
-              visible: false
-              layer.enabled: stackCard.sourceActivated
-              radius: Style.space(24)
-            }
-
             Item {
               id: cardSurface
               anchors.fill: parent
@@ -1369,7 +1438,7 @@ Item {
               layer.smooth: true
               layer.effect: MultiEffect {
                 maskEnabled: true
-                maskSource: maskShape
+                maskSource: sharedMaskShape
                 maskThresholdMin: 0.2
                 maskSpreadAtMin: 0.2
               }
@@ -1380,7 +1449,7 @@ Item {
                 color: ShellCommons.Color.background
               }
 
-              // 1. Instant Fast Preview Thumbnail
+              // 1. Instant Fast Preview Thumbnail (constant sourceSize prevents re-decode on isHero flip)
               Image {
                 id: thumbImage
                 anchors.fill: parent
@@ -1389,21 +1458,22 @@ Item {
                 source: (stackCard.sourceActivated && (stackCard.thumbnailPath || stackCard.filePath)) ? Util.fileUrl(stackCard.thumbnailPath || stackCard.filePath) : ""
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
-                sourceSize.width: stackCard.isHero ? Math.ceil(root.heroWidth * root.previewPixelRatio) : Math.ceil(root.heroWidth * 0.45 * root.previewPixelRatio)
+                sourceSize.width: Math.ceil(root.heroWidth * root.previewPixelRatio)
                 cache: true
                 smooth: true
               }
 
-              // 2. Crystal-Clear Full-Res Master Wallpaper (Direct rendering on hero card)
+              // 2. Crystal-Clear Full-Res Master Wallpaper (Only needed on Fullscreen Peek or non-v5 fallback)
               Image {
                 id: heroMasterImage
+                readonly property bool needsMasterUpgrade: root.peekMode || !stackCard.thumbnailPath || stackCard.thumbnailPath.indexOf("/image-selector-v5/") === -1
                 anchors.fill: parent
-                visible: stackCard.isHero && status === Image.Ready && stackCard.filePath && (stackCard.filePath !== stackCard.thumbnailPath)
+                visible: stackCard.isHero && status === Image.Ready && stackCard.filePath && (stackCard.filePath !== stackCard.thumbnailPath) && needsMasterUpgrade
                 retainWhileLoading: false
-                source: (stackCard.isHero && stackCard.sourceActivated && stackCard.filePath && (stackCard.filePath !== stackCard.thumbnailPath)) ? Util.fileUrl(stackCard.filePath) : ""
+                source: (stackCard.isHero && stackCard.sourceActivated && (root.peekMode || root.heroMasterSettled) && needsMasterUpgrade && stackCard.filePath && (stackCard.filePath !== stackCard.thumbnailPath)) ? Util.fileUrl(stackCard.filePath) : ""
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
-                sourceSize.width: Math.ceil(root.heroWidth * root.previewPixelRatio)
+                sourceSize.width: root.peekMode ? Math.ceil((panel.width || 1920) * root.previewPixelRatio) : Math.ceil(root.heroWidth * root.previewPixelRatio)
                 cache: true
                 smooth: true
                 opacity: (status === Image.Ready) ? 1.0 : 0.0
@@ -1437,42 +1507,46 @@ Item {
                   GradientStop { position: 1.0; color: Util.alpha(ShellCommons.Color.background, 0.92) }
                 }
               }
+            }
 
-              // 4. Subtle Ambient Dimmer for Flanking Cards
-              Rectangle {
-                anchors.fill: parent
-                visible: !stackCard.isHero
-                color: Util.alpha(root.dimColor, stackCard.isHovered ? 0.15 : Math.min(0.60, 0.24 + Math.abs(stackCard.relativeIndex) * 0.12))
-                Behavior on color { ColorAnimation { duration: 140 } }
+            // 4. Subtle Ambient Dimmer for Flanking Cards (outside FBO so hover/dim never triggers FBO repaint)
+            Rectangle {
+              anchors.fill: parent
+              radius: Style.space(24)
+              visible: !stackCard.isHero
+              z: 10
+              color: Util.alpha(root.dimColor, stackCard.isHovered ? 0.15 : Math.min(0.60, 0.24 + Math.abs(stackCard.relativeIndex) * 0.12))
+              Behavior on color { ColorAnimation { duration: 140 } }
+            }
+
+            // 5. Glass Top Sheen on Hero Card (outside FBO)
+            Rectangle {
+              visible: stackCard.isHero
+              anchors.top: parent.top
+              anchors.left: parent.left
+              anchors.right: parent.right
+              height: Style.space(48)
+              radius: Style.space(24)
+              z: 10
+              gradient: Gradient {
+                GradientStop { position: 0.0; color: Util.alpha("#ffffff", 0.16) }
+                GradientStop { position: 1.0; color: "transparent" }
               }
+            }
 
-              // 5. Glass Top Sheen on Hero Card
-              Rectangle {
-                visible: stackCard.isHero
-                anchors.top: parent.top
-                anchors.left: parent.left
-                anchors.right: parent.right
-                height: Style.space(48)
-                radius: Style.space(24)
-                gradient: Gradient {
-                  GradientStop { position: 0.0; color: Util.alpha("#ffffff", 0.16) }
-                  GradientStop { position: 1.0; color: "transparent" }
-                }
-              }
-
-              // Dynamic Specular Light Sheen tracking cursor
-              Rectangle {
-                visible: stackCard.isHero
-                anchors.fill: parent
-                radius: Style.space(24)
-                opacity: stackCard.isHovered ? 0.32 : 0.0
-                Behavior on opacity { NumberAnimation { duration: 150 } }
-                gradient: Gradient {
-                  orientation: Gradient.Horizontal
-                  GradientStop { position: Math.max(0.0, stackCard.sheenNormX - 0.28); color: "transparent" }
-                  GradientStop { position: stackCard.sheenNormX; color: Util.alpha("#ffffff", 0.18) }
-                  GradientStop { position: Math.min(1.0, stackCard.sheenNormX + 0.28); color: "transparent" }
-                }
+            // Dynamic Specular Light Sheen tracking cursor (outside FBO so mouse move never invalidates artwork FBO)
+            Rectangle {
+              visible: stackCard.isHero
+              anchors.fill: parent
+              radius: Style.space(24)
+              z: 10
+              opacity: stackCard.isHovered ? 0.32 : 0.0
+              Behavior on opacity { NumberAnimation { duration: 150 } }
+              gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: Math.max(0.0, stackCard.sheenNormX - 0.28); color: "transparent" }
+                GradientStop { position: stackCard.sheenNormX; color: Util.alpha("#ffffff", 0.18) }
+                GradientStop { position: Math.min(1.0, stackCard.sheenNormX + 0.28); color: "transparent" }
               }
             }
 

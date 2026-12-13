@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.9.0] - 2026-12-14
+
+- **Instant `.rows.tsv` Direct Preload & FBO Sheen Optimization (`reference/ImagePicker.qml`)**:
+  - Added direct `FileView` preloading (`rowsFileView` + 120ms `rowsFallbackTimer`) for single-directory `.rows.tsv` manifests, bypassing process-spawn overhead on cold open.
+  - Added `heroMasterSettled` (200ms settle guard) and `currentThumbnailPath()` ambient horizon backdrop (`retainWhileLoading: true`) so fast deck scrolling avoids full-resolution decode spikes.
+  - Moved the hero top sheen and cursor-tracking specular sheen outside the artwork FBO so hover movement never invalidates cached artwork textures.
+- **Wallpaper Engine Staging & Theme Rebuild UI (`reference/wallpaper-manager/integration/wallpaper-manager/`)**:
+  - Added `StagingPane.qml` (Workshop staging review, OLED dark / gold palette risk badges, backend mode selection, and commit/dismiss actions) and `weStagingWorker` IPC in `Workspace.qml`.
+  - Added `cacheBuffer: 800` and `Rebuild all themes…` (`regenerate-all`) action in `LibraryPane.qml`, upgraded `ThemeCard.qml` preview decoding (`560px`, mipmapped), and bundled vector `assets/*.svg` icons.
+
 ## [1.8.1] - 2026-12-08
 
 - **Cold-Start Minimum-Data Optimization (`omarchy-gallery`, `reference/ImagePicker.qml`)**:

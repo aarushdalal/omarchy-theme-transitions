@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#161922"/>
+      <stop offset="100%" stop-color="#0c0d12"/>
+    </linearGradient>
+    <linearGradient id="wallGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4E65FF"/>
+      <stop offset="100%" stop-color="#92EFFD"/>
+    </linearGradient>
+    <radialGradient id="sunGrad" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FFD166"/>
+      <stop offset="100%" stop-color="#FF9F1C"/>
+    </radialGradient>
+    <radialGradient id="halo" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#4E65FF" stop-opacity="0.2"/>
+      <stop offset="100%" stop-color="#4E65FF" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <rect x="2" y="2" width="124" height="124" rx="28" fill="url(#bg)" stroke="#262b3a" stroke-width="2"/>
+  <circle cx="64" cy="64" r="44" fill="url(#halo)"/>
+
+  <!-- Desktop Display Frame -->
+  <rect x="24" y="28" width="80" height="54" rx="8" fill="#13161f" stroke="#363f54" stroke-width="2.5"/>
+  <line x1="64" y1="82" x2="64" y2="96" stroke="#363f54" stroke-width="3" stroke-linecap="round"/>
+  <line x1="48" y1="96" x2="80" y2="96" stroke="#363f54" stroke-width="3" stroke-linecap="round"/>
+
+  <!-- Wallpaper Artwork inside Display Frame -->
+  <g clip-path="url(#displayClip)">
+    <clipPath id="displayClip">
+      <rect x="26.5" y="30.5" width="75" height="49" rx="6"/>
+    </clipPath>
+
+    <!-- Rising Sun / Celestial Sphere -->
+    <circle cx="70" cy="48" r="9" fill="url(#sunGrad)"/>
+
+    <!-- Distant Mountains -->
+    <polygon points="26,80 48,54 70,80" fill="#2d374d" opacity="0.8"/>
+
+    <!-- Foreground Mountain Peaks -->
+    <polygon points="40,80 62,46 88,80" fill="url(#wallGrad)" opacity="0.9"/>
+    <polygon points="68,80 84,60 102,80" fill="#222b3d"/>
+  </g>
+</svg>

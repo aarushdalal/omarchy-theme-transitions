@@ -37,7 +37,9 @@ Item {
                     source: card.theme.preview
                     asynchronous: true
                     fillMode: Image.PreserveAspectCrop
-                    sourceSize.width: 480
+                    sourceSize.width: 560
+                    smooth: true
+                    mipmap: true
                 }
                 Text {
                     anchors.centerIn: parent

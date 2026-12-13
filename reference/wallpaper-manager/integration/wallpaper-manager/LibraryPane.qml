@@ -110,6 +110,7 @@ RowLayout {
                 }
             }
             Layout.fillWidth: true; Layout.fillHeight: true; clip: true
+            cacheBuffer: 800
             cellWidth: width / Math.max(1, Math.floor(width / 210)); cellHeight: 202
             model: manager.visibleItems
             ScrollBar.vertical: ScrollBar { }
@@ -166,6 +167,10 @@ RowLayout {
             Field { onActiveFocusChanged: if (activeFocus) pane.revealInspectorControl(this); id: themeName; objectName: "selection-theme-name"; Layout.fillWidth: true; placeholderText: "New display name" }
             ActionButton { onActiveFocusChanged: if (activeFocus) pane.revealInspectorControl(this); objectName: "rename-theme"; text: "Rename theme"; Layout.fillWidth: true; enabled: !manager.busy && manager.selectedSlugs.length === 1 && themeName.text.trim().length > 0; onClicked: manager.request({action: "rename-theme", slugs: manager.selectedSlugs, title: themeName.text}) }
             ActionButton { onActiveFocusChanged: if (activeFocus) pane.revealInspectorControl(this); objectName: "remove-selected"; text: "Remove selected…"; destructive: true; Layout.fillWidth: true; enabled: !manager.busy && manager.selectedSlugs.length > 0; onClicked: manager.confirmOperation({action: "remove", items: manager.selectedSlugs.map(function(s) { return {slug: s} }), target: manager.target()}) }
+            Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; Layout.topMargin: 6; Layout.bottomMargin: 6; color: Qt.alpha(manager.fg, 0.09) }
+            Caption { text: "THEME ENGINE"; font.weight: Font.DemiBold; font.pixelSize: 10; font.letterSpacing: 1.1; opacity: 0.58 }
+            Caption { Layout.fillWidth: true; text: "Rebuild all cached themes with strict OLED dark, matte, anti-gold rules."; opacity: 0.55; font.pixelSize: 11 }
+            ActionButton { onActiveFocusChanged: if (activeFocus) pane.revealInspectorControl(this); objectName: "rebuild-themes"; text: "Rebuild all themes…"; Layout.fillWidth: true; enabled: !manager.busy; onClicked: manager.confirmOperation({action: "regenerate-all", target: manager.target()}) }
         }
     }
 }

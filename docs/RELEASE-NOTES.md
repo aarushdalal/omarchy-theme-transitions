@@ -1,3 +1,12 @@
+# omarchy-theme-transitions 1.9.0
+
+### Highlights
+
+- **Instant `.rows.tsv` Preload & FBO Sheen Optimization (`reference/ImagePicker.qml`)**: Direct `FileView` preloading (`rowsFileView`) for single-directory `.rows.tsv` manifests, `heroMasterSettled` 200ms decode settle guard, thumbnail-backed ambient horizon aura, and outside-FBO cursor specular sheen so hover movement never invalidates cached artwork FBOs.
+- **Wallpaper Engine Staging & Theme Rebuild UI (`reference/wallpaper-manager/integration/wallpaper-manager/`)**: Added `StagingPane.qml` (Workshop staging review, OLED dark/gold palette badges, backend selector) with `weStagingWorker` IPC in `Workspace.qml`, `cacheBuffer: 800` + `Rebuild all themes…` in `LibraryPane.qml`, `560px` mipmapped previews in `ThemeCard.qml`, and bundled vector SVG assets.
+
+---
+
 # omarchy-theme-transitions 1.8.1
 
 ### Highlights

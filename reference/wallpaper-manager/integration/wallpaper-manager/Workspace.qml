@@ -37,6 +37,9 @@ Item {
     property string page: "library"
     property var items: []
     property var groups: []
+    property var weStagingItems: []
+    property int weMaxGroupSize: 100
+    property var weGroupCounts: ({})
     property var candidates: []
     property var selected: ({})
     property var incoming: ({})
@@ -91,14 +94,20 @@ Item {
     readonly property var selectedSlugs: Object.keys(selected).filter(function(key) { return selected[key] })
     readonly property var selectedCandidates: candidates.filter(function(item, index) { return incoming[String(index)] === true })
 
-    function open() { opened = true; Qt.callLater(function() { card.forceActiveFocus() }); if (!busy) request({action: "snapshot"}) }
+    function open() { opened = true; Qt.callLater(function() { card.forceActiveFocus() }); if (!busy) request({action: "snapshot"}); if (!weStagingWorker.busy) weStagingWorker.send({action: "we-staging"}) }
     function close() { opened = false }
     function toggle() { opened ? close() : open() }
+    function commitStaging(workshopId, group, title, mode) {
+        return request({action: "we-commit", workshop_id: workshopId, group: group, title: title, mode: mode, target: target()})
+    }
+    function dismissStaging(workshopId) {
+        return request({action: "we-dismiss", workshop_id: workshopId})
+    }
     function request(payload) {
         if (busy) return false
         workerAction = payload.action
         lastResult = ({})
-        statusText = payload.action === "snapshot" ? "Loading library…" : payload.action === "queue-import" ? "Starting background import…" : payload.action === "retry-preview" ? "Checking failed files…" : payload.action === "retry-failed" ? "Starting background retry…" : payload.action === "discover-folders" ? "Scanning selected folders…" : "Working…"
+        statusText = payload.action === "snapshot" ? (items.length > 0 ? "Refreshing library…" : "Loading library…") : payload.action === "queue-import" ? "Starting background import…" : payload.action === "retry-preview" ? "Checking failed files…" : payload.action === "retry-failed" ? "Starting background retry…" : payload.action === "discover-folders" ? "Scanning selected folders…" : "Working…"
         return worker.send(payload)
     }
     function flip(key, adding) {
@@ -154,6 +163,11 @@ Item {
             folderBatchesReady()
         }
         if (event.items) { items = event.items; if (JSON.stringify(groups) !== JSON.stringify(event.groups)) groups = event.groups; selected = ({}); statusText = operationSummary || items.length + " themes · " + groups.length + " groups" }
+        if (event.we_staging) {
+            weStagingItems = event.we_staging.items || []
+            weMaxGroupSize = event.we_staging.max_group_size || 100
+            weGroupCounts = event.we_staging.group_counts || ({})
+        }
         if (event.candidates) {
             candidates = event.candidates; incoming = ({})
             draftFolder = event.scan_folders && event.scan_folders.length ? event.scan_folders.join(", ") : candidates.length ? candidates[0].source.replace(/\/[^/]*$/, "") : ""
@@ -189,7 +203,7 @@ Item {
         function view(page: string): void {
             if (page === "folders") { root.page = "add"; root.open(); root.openFolder() }
             else if (page === "queue") { root.page = "add"; importPane.showQueue = true; root.open() }
-            else if (page === "library" || page === "add") { root.page = page; root.open() }
+            else if (page === "library" || page === "add" || page === "staging") { root.page = page; root.open() }
         }
     }
     BackendRequest {
@@ -227,6 +241,26 @@ Item {
         onEventReceived: event => { if (event.ok && event.places) root.browserPlaces = event.places }
         onDiagnostic: text => root.details += text + "\n"
     }
+    BackendRequest {
+        id: weStagingWorker
+        backend: root.backend
+        onEventReceived: event => {
+            if (event.ok && event.we_staging) {
+                root.weStagingItems = event.we_staging.items || []
+                root.weMaxGroupSize = event.we_staging.max_group_size || 100
+                root.weGroupCounts = event.we_staging.group_counts || ({})
+            }
+        }
+    }
+    FileView {
+        id: weStagingWatcher
+        path: "/mnt/volume2/wallpaper-engine-pipeline/index/staging.json"
+        watchChanges: true
+        printErrors: false
+        onLoaded: weStagingRefreshTimer.restart()
+        onFileChanged: { reload(); weStagingRefreshTimer.restart() }
+    }
+    Timer { id: weStagingRefreshTimer; interval: 200; onTriggered: if (!weStagingWorker.busy) weStagingWorker.send({action: "we-staging"}) }
     Process {
         id: jobPoll
         command: ["/usr/bin/python3", root.backend, "--request", '{"action":"jobs"}']
@@ -300,6 +334,7 @@ Item {
                             id: navigation
                             anchors.centerIn: parent; spacing: 4
                             ActionButton { objectName: "manager-library-nav"; text: "Library"; primary: root.page === "library"; quiet: root.page !== "library"; onClicked: root.page = "library" }
+                            ActionButton { objectName: "manager-staging-nav"; text: root.weStagingItems.length ? "Workshop (" + root.weStagingItems.length + ")" : "Workshop"; primary: root.page === "staging"; quiet: root.page !== "staging"; onClicked: { root.page = "staging"; if (!weStagingWorker.busy) weStagingWorker.send({action: "we-staging"}) } }
                             ActionButton { objectName: "manager-add-nav"; text: "Add wallpapers"; primary: root.page === "add"; quiet: root.page !== "add"; onClicked: root.page = "add" }
                         }
                     }
@@ -318,12 +353,13 @@ Item {
                     }
                 }
                 LibraryPane { manager: root; Layout.fillWidth: true; Layout.fillHeight: true }
+                StagingPane { manager: root; Layout.fillWidth: true; Layout.fillHeight: true }
                 ImportPane { id: importPane; manager: root; Layout.fillWidth: true; Layout.fillHeight: true }
                 Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Qt.alpha(root.fg, 0.09) }
                 RowLayout {
                     Layout.fillWidth: true; spacing: 10
                     Caption { text: "ADD / REMOVE ON"; color: Qt.alpha(root.fg, 0.55); font.pixelSize: 9; font.letterSpacing: 0.8 }
-                    ThemedComboBox { id: targetBox; currentIndex: 1; objectName: "manager-target"; model: ["Both desktops", "Omarchy", "DaemonOS"]; implicitWidth: 145 }
+                    ThemedComboBox { id: targetBox; objectName: "manager-target"; model: ["Both desktops", "Omarchy", "DaemonOS"]; implicitWidth: 145 }
                     BusyIndicator { running: root.busy; visible: root.busy; implicitWidth: 22; implicitHeight: 22 }
                     Rectangle { width: 5; height: 5; radius: 3; color: root.failures ? "#d6b28d" : Qt.alpha(root.accent, 0.7) }
                     Caption { text: root.busy ? root.statusText : root.backgroundText || root.statusText; color: root.failures ? "#e5c6a7" : Qt.alpha(root.fg, 0.7); Layout.fillWidth: true; maximumLineCount: 2; elide: Text.ElideRight; font.pixelSize: 11 }
@@ -339,8 +375,8 @@ Item {
                 standardButtons: Dialog.Ok | Dialog.Cancel
                 contentItem: ColumnLayout {
                     spacing: 12
-                    Label { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: root.pending ? root.pending.action === "retry-failed" ? "Retry " + root.pending.retry_count + " failed or unfinished wallpapers in the background?" : (root.pending.action === "delete-group" ? "Move all themes in “" + root.pending.old + "” out of the group. Their files are kept." : (root.pending.action === "queue-import" ? "Start " : root.pending.action === "import" ? "Import " : "Remove ") + root.pending.items.length + (root.pending.action === "queue-import" ? " batches in the background?" : " selected themes on " + root.pending.target + "?")) : "" }
-                    Label { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: root.pending && root.pending.action === "retry-failed" ? "The retry keeps the original folders, groups and import settings. Your separate queue stays saved. You can close the window after starting." : root.pending && root.pending.action === "remove" ? "Active and packaged themes are protected. Originals are kept; installed files move into recovery." : root.pending && root.pending.action === "queue-import" ? "You can close the window. Batches run in order and a notification appears when finished. The current wallpaper stays selected." : "The current wallpaper will stay selected. Each item gets a result in Details." }
+                    Label { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: root.pending ? (root.pending.action === "regenerate-all" ? "Rebuild all cached themes from scratch with strict OLED dark, matte, anti-gold rules?" : (root.pending.action === "retry-failed" ? "Retry " + root.pending.retry_count + " failed or unfinished wallpapers in the background?" : (root.pending.action === "delete-group" ? "Move all themes in “" + root.pending.old + "” out of the group. Their files are kept." : (root.pending.action === "queue-import" ? "Start " : root.pending.action === "import" ? "Import " : "Remove ") + (root.pending.items ? root.pending.items.length : 0) + (root.pending.action === "queue-import" ? " batches in the background?" : " selected themes on " + root.pending.target + "?")))) : "" }
+                    Label { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: root.pending && root.pending.action === "regenerate-all" ? "This rebuilds colors.toml for all wallpapers in the library and re-applies your active theme when finished. Media files and groups are preserved." : (root.pending && root.pending.action === "retry-failed" ? "The retry keeps the original folders, groups and import settings. Your separate queue stays saved. You can close the window after starting." : root.pending && root.pending.action === "remove" ? "Active and packaged themes are protected. Originals are kept; installed files move into recovery." : root.pending && root.pending.action === "queue-import" ? "You can close the window. Batches run in order and a notification appears when finished. The current wallpaper stays selected." : "The current wallpaper will stay selected. Each item gets a result in Details.") }
                     ScrollView { visible: root.pending && root.pending.items !== undefined; Layout.fillWidth: true; Layout.preferredHeight: 140
                         TextArea { readOnly: true; wrapMode: Text.Wrap; text: root.pending && root.pending.items ? root.pending.items.map(function(item) { return (item.title || item.slug) + (root.pending.action === "import" ? "  ·  " + (item.group || "Ungrouped") : "") }).join("\n") : "" }
                     }
